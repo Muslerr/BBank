@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  # The name of the service (like the "Deployment" name in OpenShift)
+  bbank-api:
+    # Build the image from the Dockerfile in the current directory (.)
+    build: .
+    # Map the ports (Host : Container)
+    ports:
+      - "5000:8080"
+    # Set the Environment Variables (The "Good Habit")
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - Logging__LogLevel__Default=Information
+      - Logging__LogLevel__Microsoft.AspNetCore=Information
+    depends_on:
+      - bbank-db 
+  bbank-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - Logging__LogLevel__Microsoft.AspNetCore=Information
+      # ADD THIS LINE:
+      - ConnectionStrings__DefaultConnection=Server=bbank-db;Database=master;User Id=sa;Password=YourStrong@Pass123;TrustServerCertificate=True
+    ports:
+      - "1433:1433"
