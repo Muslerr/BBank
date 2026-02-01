@@ -24,18 +24,17 @@ namespace Webapi.Controllers
             _creditCardRepository = creditCardRepository;
         }
 
-       
+
         [HttpGet]
         public async Task<IActionResult> GetCards([FromQuery] string? isBlocked, [FromQuery] string? bankCode, [FromQuery] string? cardNumber)
         {
             await Task.Delay(2000);
             try
-            {               
-
+            {
                 var filter = new CreditFilter
                 {
-                    IsBlocked = isBlocked=="1"? null :isBlocked=="2" ? true :false,
-                    BankCode = bankCode =="all" ?null : bankCode,
+                    IsBlocked = isBlocked == "1" ? null : isBlocked == "2" ? true : false,
+                    BankCode = bankCode == "all" ? null : bankCode,
                     CardNumber = cardNumber
                 };
 
@@ -64,7 +63,7 @@ namespace Webapi.Controllers
         public async Task<IActionResult> IncreaseCreditLimit(Guid id, CardLimitUpdateRequest requestConditions)
         {
             Console.WriteLine("Increasing credit limit:");
-            
+
             try
             {
                 if (!ModelState.IsValid)
@@ -79,7 +78,8 @@ namespace Webapi.Controllers
                 if (newCard == null)
                     return BadRequest("Credit limit increase not approved.");
 
-                await _creditCardRepository.SaveToJSONAsync();
+                // Update the card in database
+                await _creditCardRepository.UpdateCreditCardAsync(newCard);
                 Console.WriteLine("worked");
                 return Ok(newCard);
             }

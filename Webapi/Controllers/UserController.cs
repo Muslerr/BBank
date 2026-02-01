@@ -24,7 +24,6 @@ namespace Webapi.Controllers
         [HttpPost("Login")]
         public async Task<IActionResult> Authenticate([FromBody] UserDto request)
         {
-
             try
             {
                 if (!ModelState.IsValid)

@@ -4,7 +4,9 @@ using System.Linq;
 using System.Threading.Tasks;
 using Webapi.Entities;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Webapi.Data;
 using Webapi.Dtos;
 using Webapi.Interfaces;
 
@@ -12,47 +14,56 @@ namespace Webapi.Repositories
 {
     public class CreditCardRepository : ICreditCardRepository
     {
-        private ICollection<CreditCard> _cards;
-        private readonly string _dataFilePath = "Data/CreditCardsDb.json";
+        private readonly AppDbContext _context;
 
-        public CreditCardRepository()
+        public CreditCardRepository(AppDbContext context)
         {
-
+            _context = context;
         }
 
         public async Task<ICollection<CreditCard>> GetAllCreditCardsAsync()
         {
-            
-            if (_cards == null)
+            try
             {
-                _cards = await LoadCreditCardsFromDataFileAsync(); //if there is an internal error than the server will handle it inside the controller
+                return await _context.CreditCards.ToListAsync();
             }
-            return _cards;
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error loading credit cards: {ex.Message}");
+                throw;
+            }
         }
 
         public async Task<ICollection<CreditCard>> GetAsync(CreditFilter filter)
         {
             try
             {
-                if (_cards == null)
+                IQueryable<CreditCard> query = _context.CreditCards;
+
+                if (!filter.HasFilters())
                 {
-                    _cards = await LoadCreditCardsFromDataFileAsync();
+                    return await query.ToListAsync();
                 }
-                if (!filter.HasFilters()) // Returns all cards if no filters are specified.
+
+                if (filter.IsBlocked != null)
                 {
-                    return await GetAllCreditCardsAsync();
+                    query = query.Where(c => c.IsBlocked == filter.IsBlocked.Value);
                 }
-                else
+
+                if (!string.IsNullOrEmpty(filter.BankCode))
                 {
-                    return _cards.Where(card =>
-                        (filter.IsBlocked == null  || card.IsBlocked == filter.IsBlocked.Value) &&
-                        (string.IsNullOrEmpty(filter.BankCode) || card.BankCode.Equals(filter.BankCode)) &&
-                        (string.IsNullOrEmpty(filter.CardNumber) || card.CardNumber.Contains(filter.CardNumber))
-                    ).ToList();
+                    query = query.Where(c => c.BankCode.Equals(filter.BankCode));
                 }
+
+                if (!string.IsNullOrEmpty(filter.CardNumber))
+                {
+                    query = query.Where(c => c.CardNumber.Contains(filter.CardNumber));
+                }
+
+                return await query.ToListAsync();
             }
-            catch(Exception e) 
-            { 
+            catch (Exception e)
+            {
                 Console.WriteLine(e.Message);
                 throw;
             }
@@ -60,57 +71,28 @@ namespace Webapi.Repositories
 
         public async Task<CreditCard> GetCreditCardByIdAsync(Guid id)
         {
-            
-            if (_cards == null)
-            {
-                _cards = await LoadCreditCardsFromDataFileAsync();
-            }
-            return _cards.SingleOrDefault(card => card.Id == id);
-        }
-
-
-        private async Task<List<CreditCard>> LoadCreditCardsFromDataFileAsync()
-        {
             try
             {
-                if (string.IsNullOrEmpty(_dataFilePath))
-                {
-                    throw new ArgumentException("Data file path not set. Please set the _dataFilePath property before calling this method.");
-                }
-
-                using (var fileStream = File.OpenRead(_dataFilePath))
-                using (var streamReader = new StreamReader(fileStream))
-                {
-
-                    var cards = await JsonSerializer.DeserializeAsync<List<CreditCard>>(fileStream);
-                    return cards;
-                }
+                return await _context.CreditCards.FirstOrDefaultAsync(card => card.Id == id);
             }
             catch (Exception ex)
             {
-                Console.WriteLine("Error loading Cards");
-                Console.WriteLine(ex.Message);
-                throw new Exception($"Error loading Cards data from {_dataFilePath}: {ex.Message}");
+                Console.WriteLine($"Error loading credit card: {ex.Message}");
+                throw;
             }
         }
-        
-        public async Task SaveToJSONAsync()
-        {
-            if (_cards == null)
-            {
-                return;
-            }
 
+        public async Task UpdateCreditCardAsync(CreditCard card)
+        {
             try
             {
-                var json = JsonSerializer.Serialize(_cards);
-                await File.WriteAllTextAsync(_dataFilePath, json);
+                _context.CreditCards.Update(card);
+                await _context.SaveChangesAsync();
             }
             catch (Exception ex)
             {
-                Console.WriteLine("Error saving Cards to JSON");
-                Console.WriteLine(ex.Message);
-                throw new Exception($"Error saving Cards data to {_dataFilePath}: {ex.Message}");
+                Console.WriteLine($"Error updating credit card: {ex.Message}");
+                throw;
             }
         }
     }

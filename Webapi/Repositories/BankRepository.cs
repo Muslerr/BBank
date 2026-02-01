@@ -4,7 +4,9 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Webapi.Data;
 using Webapi.Entities;
 using Webapi.Interfaces;
 
@@ -12,12 +14,13 @@ namespace Webapi.Repositories
 {
     public class BankRepository : IBankRepository
     {
+        private readonly AppDbContext _context;
         private readonly IMemoryCache _cache;
         private readonly string _cacheKey = "Banks";
-        private readonly string _dataFilePath = "Data/BanksDb.json";
 
-        public BankRepository(IMemoryCache cache)
+        public BankRepository(AppDbContext context, IMemoryCache cache)
         {
+            _context = context;
             _cache = cache;
         }
 
@@ -26,7 +29,7 @@ namespace Webapi.Repositories
             var banks = _cache.Get<List<Bank>>(_cacheKey);
             if (banks is null)
             {
-                banks = await LoadBanksFromDataFileAsync();
+                banks = await _context.Banks.ToListAsync();
                 _cache.Set(_cacheKey, banks, new MemoryCacheEntryOptions()
                     .SetAbsoluteExpiration(TimeSpan.FromHours(1))); // Cache expires after 1 hour
             }
@@ -36,35 +39,16 @@ namespace Webapi.Repositories
 
         public async Task<Bank> GetBankByCodeAsync(string bankCode)
         {
-            var banks = await GetAllBanksAsync();
-            return banks.FirstOrDefault(b => b.BankCode == bankCode);
-        }
-
-        private async Task<List<Bank>> LoadBanksFromDataFileAsync()
-        {
             try
             {
-                if (string.IsNullOrEmpty(_dataFilePath))
-                {
-                    throw new ArgumentException("Data file path not set. Please set the _dataFilePath property before calling this method.");
-                }
-
-
-                // Open the file and read the JSON data
-                using (var fileStream = File.OpenRead(_dataFilePath))
-                using (var streamReader = new StreamReader(fileStream))
-                {
-                    var banks = await JsonSerializer.DeserializeAsync<List<Bank>>(fileStream);
-                    return banks;
-                }
+                return await _context.Banks.FirstOrDefaultAsync(b => b.BankCode == bankCode);
             }
             catch (Exception ex)
             {
-                Console.WriteLine("Error loading banks:");
+                Console.WriteLine("Error loading bank:");
                 Console.WriteLine(ex.Message);
-                throw new Exception($"Error loading Banks data from {_dataFilePath}: {ex.Message}"); // Rethrow with additional context
+                throw;
             }
         }
-
     }
 }

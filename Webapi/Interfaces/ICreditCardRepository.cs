@@ -10,11 +10,9 @@ namespace Webapi.Interfaces
 {
     public interface ICreditCardRepository
     {
-        Task<ICollection<CreditCard>> GetAllCreditCardsAsync();        
+        Task<ICollection<CreditCard>> GetAllCreditCardsAsync();
         Task<ICollection<CreditCard>> GetAsync(CreditFilter filter);
-        
         Task<CreditCard> GetCreditCardByIdAsync(Guid id);
-        Task SaveToJSONAsync();
-    
+        Task UpdateCreditCardAsync(CreditCard card);
     }
 }
